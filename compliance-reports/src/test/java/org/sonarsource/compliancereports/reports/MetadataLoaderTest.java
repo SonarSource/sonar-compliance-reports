@@ -20,6 +20,7 @@
 package org.sonarsource.compliancereports.reports;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,6 +72,33 @@ class MetadataLoaderTest {
 
       assertThat(standardNames).containsOnly("test:V1", "test:V2");
     }
+
+    @Test
+    void getAllMetadata_shouldReturnUnmodifiableMap() {
+      MetadataType metadataType = () -> "TestMetadata.yml";
+      MetadataLoader metaDataLoader = new MetadataLoader(Set.of(metadataType));
+      Map<ReportKey, CategoryTree> metadata = metaDataLoader.getAllMetadata();
+      ReportKey newKey = new ReportKey("evil", "V1");
+      ReportKey existingKey = new ReportKey("test", "V1");
+
+      assertThatThrownBy(() -> metadata.put(newKey, null))
+        .isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(() -> metadata.remove(existingKey))
+        .isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(metadata::clear)
+        .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void getAllMetadata_treeChildren_shouldBeUnmodifiable() {
+      MetadataType metadataType = () -> "TestMetadata.yml";
+      MetadataLoader metaDataLoader = new MetadataLoader(Set.of(metadataType));
+      CategoryTree tree = metaDataLoader.getAllMetadata().get(new ReportKey("test", "V1"));
+      Set<CategoryTree.CategoryTreeNode> children = tree.getChildren();
+
+      assertThatThrownBy(children::clear)
+        .isInstanceOf(UnsupportedOperationException.class);
+    }
   }
 
   @Nested
@@ -96,6 +124,77 @@ class MetadataLoaderTest {
             .flatMap(c -> c.rules() == null ? Stream.of() : c.rules().stream())
             .toList()).isEmpty();
         });
+    }
+
+    @Test
+    void shouldReturnDeeplyUnmodifiableSanitizedMetadata() {
+      MetadataType metadataType = () -> "MetadataWithInclusiveLevels.yml";
+      MetadataLoader metaDataLoader = new MetadataLoader(Set.of(metadataType));
+      Map<String, ComplianceStandardMetadata.Report> metadata = metaDataLoader.getSanitizedMetadata();
+      ComplianceStandardMetadata.Report report = metadata.get("levels-test");
+
+      List<ComplianceStandardMetadata.Report.Levels.LevelValue> levelValues = report.levels().values();
+      List<ComplianceStandardMetadata.Report.Version> versions = report.versions();
+      List<ComplianceStandardMetadata.Report.Category> categories = versions.get(0).categories();
+
+      assertThat(levelValues).hasSize(3);
+      assertThatThrownBy(levelValues::clear).isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(versions::clear).isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(categories::clear).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void withoutRules_shouldDefensivelyCopyNestedCollections() {
+      var reportUrl = new ComplianceStandardMetadata.Report.ReportUrl("name", "https://example.com");
+      List<ComplianceStandardMetadata.Report.ReportUrl> urls = new ArrayList<>(List.of(reportUrl));
+      Set<String> cwes = new HashSet<>(Set.of("CWE-1"));
+      List<ComplianceStandardMetadata.Report.Levels.LevelValue> levelValues = new ArrayList<>(
+        List.of(new ComplianceStandardMetadata.Report.Levels.LevelValue("low", "")));
+      var category = new ComplianceStandardMetadata.Report.Category("cat", null, null, null, urls, Set.of("java:S1"), null, null, cwes);
+      var version = new ComplianceStandardMetadata.Report.Version("V1", "V1", null, urls, new ArrayList<>(List.of(category)));
+      var report = new ComplianceStandardMetadata.Report("name", "key", null, null, urls,
+        new ComplianceStandardMetadata.Report.Taxonomy("cat", null, null),
+        new ComplianceStandardMetadata.Report.Levels("levels", "", true, levelValues),
+        new ArrayList<>(List.of(version)));
+
+      ComplianceStandardMetadata.Report sanitized = report.withoutRules();
+      ComplianceStandardMetadata.Report.Version sanitizedVersion = sanitized.versions().get(0);
+      ComplianceStandardMetadata.Report.Category sanitizedCategory = sanitizedVersion.categories().get(0);
+
+      // mutate the original collections
+      urls.clear();
+      cwes.add("CWE-2");
+      levelValues.clear();
+
+      assertThat(sanitized.urls()).containsExactly(reportUrl);
+      assertThat(sanitized.levels().values()).hasSize(1);
+      assertThat(sanitizedVersion.urls()).containsExactly(reportUrl);
+      assertThat(sanitizedCategory.urls()).containsExactly(reportUrl);
+      assertThat(sanitizedCategory.cwes()).containsExactly("CWE-1");
+      assertThat(sanitizedCategory.rules()).isNull();
+
+      List<ComplianceStandardMetadata.Report.ReportUrl> sanitizedUrls = sanitized.urls();
+      Set<String> sanitizedCwes = sanitizedCategory.cwes();
+      assertThatThrownBy(sanitizedUrls::clear).isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(() -> sanitizedCwes.add("CWE-3")).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void withoutRules_shouldKeepNullCollectionsNull() {
+      var category = new ComplianceStandardMetadata.Report.Category("cat", null, null, null, null, null, null, null, null);
+      var version = new ComplianceStandardMetadata.Report.Version("V1", "V1", null, null, List.of(category));
+      var report = new ComplianceStandardMetadata.Report("name", "key", null, null, null,
+        new ComplianceStandardMetadata.Report.Taxonomy("cat", null, null), null, List.of(version));
+
+      ComplianceStandardMetadata.Report sanitized = report.withoutRules();
+      ComplianceStandardMetadata.Report.Version sanitizedVersion = sanitized.versions().get(0);
+      ComplianceStandardMetadata.Report.Category sanitizedCategory = sanitizedVersion.categories().get(0);
+
+      assertThat(sanitized.urls()).isNull();
+      assertThat(sanitized.levels()).isNull();
+      assertThat(sanitizedVersion.urls()).isNull();
+      assertThat(sanitizedCategory.urls()).isNull();
+      assertThat(sanitizedCategory.cwes()).isNull();
     }
 
     private static List<ComplianceStandardMetadata.Report.Category> flatten(List<ComplianceStandardMetadata.Report.Category> nodes,
