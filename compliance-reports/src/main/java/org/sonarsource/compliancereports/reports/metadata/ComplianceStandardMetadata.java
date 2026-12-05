@@ -72,7 +72,7 @@ public record ComplianceStandardMetadata(Report report) {
     ) {
 
       Levels withImmutableValues() {
-        return new Levels(this.name, this.description, this.inclusive, this.values == null ? null : List.copyOf(this.values));
+        return new Levels(this.name, this.description, this.inclusive, this.values == null ? List.of() : List.copyOf(this.values));
       }
 
       public record LevelValue(
