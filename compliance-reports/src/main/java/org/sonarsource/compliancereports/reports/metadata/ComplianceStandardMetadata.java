@@ -41,9 +41,9 @@ public record ComplianceStandardMetadata(Report report) {
         this.key,
         this.description,
         this.classification,
-        this.urls,
+        this.urls == null ? null : List.copyOf(this.urls),
         this.taxonomy,
-        this.levels,
+        this.levels == null ? null : this.levels.withImmutableValues(),
         this.versions.stream().map(Version::withoutRules).toList()
       );
     }
@@ -71,6 +71,10 @@ public record ComplianceStandardMetadata(Report report) {
       List<LevelValue> values
     ) {
 
+      Levels withImmutableValues() {
+        return new Levels(this.name, this.description, this.inclusive, this.values == null ? null : List.copyOf(this.values));
+      }
+
       public record LevelValue(
         String name,
         String description
@@ -90,7 +94,7 @@ public record ComplianceStandardMetadata(Report report) {
           this.name,
           this.key,
           this.description,
-          this.urls,
+          this.urls == null ? null : List.copyOf(this.urls),
           this.categories == null ? null : this.categories.stream().map(Category::withoutRules).toList()
         );
       }
@@ -114,11 +118,11 @@ public record ComplianceStandardMetadata(Report report) {
           this.description,
           this.key,
           this.level,
-          this.urls,
+          this.urls == null ? null : List.copyOf(this.urls),
           null,
           this.subcategories == null ? null : this.subcategories.stream().map(Category::withoutRules).toList(),
           this.ordinal,
-          this.cwes
+          this.cwes == null ? null : Set.copyOf(this.cwes)
         );
       }
     }

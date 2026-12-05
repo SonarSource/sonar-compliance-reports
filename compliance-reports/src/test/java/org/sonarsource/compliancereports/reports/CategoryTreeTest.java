@@ -68,7 +68,7 @@ class CategoryTreeTest {
     Set<CategoryTree.CategoryTreeNode> children = underTest.getChildren();
 
     assertThatThrownBy(() -> children.add(null)).isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> children.clear()).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(children::clear).isInstanceOf(UnsupportedOperationException.class);
   }
 
   @Test
@@ -81,12 +81,14 @@ class CategoryTreeTest {
 
     CategoryTree underTest = new CategoryTree("key", given, null);
     CategoryTree.CategoryTreeNode cat1 = underTest.getChildren().iterator().next();
+    Set<String> cat1RuleKeys = cat1.ruleKeys();
+    Set<CategoryTree.CategoryTreeNode> cat1Children = cat1.children();
 
-    assertThatThrownBy(() -> cat1.ruleKeys().add("z")).isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> cat1.children().clear()).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> cat1RuleKeys.add("z")).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(cat1Children::clear).isInstanceOf(UnsupportedOperationException.class);
 
-    CategoryTree.CategoryTreeNode cat11 = cat1.children().iterator().next();
-    assertThatThrownBy(() -> cat11.ruleKeys().add("z")).isInstanceOf(UnsupportedOperationException.class);
+    Set<String> cat11RuleKeys = cat1Children.iterator().next().ruleKeys();
+    assertThatThrownBy(() -> cat11RuleKeys.add("z")).isInstanceOf(UnsupportedOperationException.class);
   }
 
   @Test
@@ -107,8 +109,9 @@ class CategoryTreeTest {
   @Test
   void categoryTreeNode_withNonNullCwes_shouldBeUnmodifiable() {
     CategoryTree.CategoryTreeNode node = new CategoryTree.CategoryTreeNode("cat1", Set.of(), Set.of(), null, false, 0, null, Set.of("CWE-1"));
+    Set<String> cwes = node.cwes();
 
-    assertThatThrownBy(() -> node.cwes().add("CWE-2")).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> cwes.add("CWE-2")).isInstanceOf(UnsupportedOperationException.class);
   }
 
   @Test
@@ -121,11 +124,13 @@ class CategoryTreeTest {
   @Test
   void categoryTreeNode_withNullRuleKeysAndChildren_shouldDefaultToEmptySets() {
     CategoryTree.CategoryTreeNode node = new CategoryTree.CategoryTreeNode("cat1", null, null, null, false, 0, null, null);
+    Set<String> ruleKeys = node.ruleKeys();
+    Set<CategoryTree.CategoryTreeNode> children = node.children();
 
-    assertThat(node.ruleKeys()).isEmpty();
-    assertThat(node.children()).isEmpty();
-    assertThatThrownBy(() -> node.ruleKeys().add("x")).isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> node.children().add(node)).isInstanceOf(UnsupportedOperationException.class);
+    assertThat(ruleKeys).isEmpty();
+    assertThat(children).isEmpty();
+    assertThatThrownBy(() -> ruleKeys.add("x")).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> children.add(node)).isInstanceOf(UnsupportedOperationException.class);
   }
 
   private static int countAllNodes(Set<CategoryTree.CategoryTreeNode> nodes) {
