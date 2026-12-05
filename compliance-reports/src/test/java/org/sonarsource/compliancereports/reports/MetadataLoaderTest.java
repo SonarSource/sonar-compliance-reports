@@ -71,6 +71,30 @@ class MetadataLoaderTest {
 
       assertThat(standardNames).containsOnly("test:V1", "test:V2");
     }
+
+    @Test
+    void getAllMetadata_shouldReturnUnmodifiableMap() {
+      MetadataType metadataType = () -> "TestMetadata.yml";
+      MetadataLoader metaDataLoader = new MetadataLoader(Set.of(metadataType));
+      Map<ReportKey, CategoryTree> metadata = metaDataLoader.getAllMetadata();
+
+      assertThatThrownBy(() -> metadata.put(new ReportKey("evil", "V1"), null))
+        .isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(() -> metadata.remove(new ReportKey("test", "V1")))
+        .isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(metadata::clear)
+        .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void getAllMetadata_treeChildren_shouldBeUnmodifiable() {
+      MetadataType metadataType = () -> "TestMetadata.yml";
+      MetadataLoader metaDataLoader = new MetadataLoader(Set.of(metadataType));
+      CategoryTree tree = metaDataLoader.getAllMetadata().get(new ReportKey("test", "V1"));
+
+      assertThatThrownBy(() -> tree.getChildren().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
+    }
   }
 
   @Nested
