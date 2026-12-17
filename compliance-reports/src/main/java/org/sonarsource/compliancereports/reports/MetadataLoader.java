@@ -51,14 +51,14 @@ public class MetadataLoader {
       .toList();
 
     // produce a CategoryTree for each version in each standard
-    allMetadata = parsedMetadata.stream()
+    allMetadata = Map.copyOf(parsedMetadata.stream()
       .flatMap(parsed -> parsed.versions().stream().map(version -> new CategoryTree(parsed.key(), version, parsed.levels())))
-      .collect(Collectors.toMap(CategoryTree::getKey, Function.identity()));
+      .collect(Collectors.toMap(CategoryTree::getKey, Function.identity())));
 
     // produce a sanitized ComplianceStandardMetadata.Report object for each standard
-    standardMetadataByKey = parsedMetadata.stream()
+    standardMetadataByKey = Map.copyOf(parsedMetadata.stream()
       .map(ComplianceStandardMetadata.Report::withoutRules)
-      .collect(Collectors.toMap(ComplianceStandardMetadata.Report::key, Function.identity()));
+      .collect(Collectors.toMap(ComplianceStandardMetadata.Report::key, Function.identity())));
   }
 
   private ComplianceStandardMetadata parseMetadata(MetadataType type) {

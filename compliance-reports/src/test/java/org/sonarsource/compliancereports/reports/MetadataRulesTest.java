@@ -271,4 +271,53 @@ class MetadataRulesTest {
     assertThat(trees).containsOnlyKeys(reportKey);
     assertThat(trees.get(reportKey)).isNotNull();
   }
+
+  @Test
+  void attemptingToMutateCategoryTree_beforeCaching_shouldNotAffectOtherCallers() {
+    ReportKey reportKey = new ReportKey("test", "V1");
+    CategoryTree tree = metadataRules.getCategoryTree(reportKey);
+    Set<CategoryTree.CategoryTreeNode> children = tree.getChildren();
+
+    // an in-process caller tries to clear out the shared, cached tree before anyone reads it
+    assertThatThrownBy(children::clear).isInstanceOf(UnsupportedOperationException.class);
+    children.forEach(node -> {
+      Set<CategoryTree.CategoryTreeNode> nodeChildren = node.children();
+      Set<String> nodeRuleKeys = node.ruleKeys();
+      assertThatThrownBy(nodeChildren::clear).isInstanceOf(UnsupportedOperationException.class);
+      assertThatThrownBy(nodeRuleKeys::clear).isInstanceOf(UnsupportedOperationException.class);
+    });
+
+    // other callers still see the full, un-tampered category set
+    Map<String, ComplianceCategoryRules> rulesByCategory = metadataRules.getRulesByCategory(reportKey);
+    assertThat(rulesByCategory).containsOnlyKeys("category1", "category2", "category3");
+
+    Map<ReportKey, ComplianceCategoryRules> rulesByStandard = metadataRules.getRulesByStandard(
+      Map.of(reportKey, Set.of("category1", "category2", "category3")));
+    assertThat(rulesByStandard.get(reportKey).allRuleKeys()).containsOnly("1", "2", "3");
+  }
+
+  @Test
+  void attemptingToMutateCategoryTree_afterCaching_shouldNotAffectOtherCallers() {
+    ReportKey reportKey = new ReportKey("test", "V1");
+
+    // populate the rulesByCategoryCache first
+    Map<String, ComplianceCategoryRules> firstRead = metadataRules.getRulesByCategory(reportKey);
+    assertThat(firstRead).containsOnlyKeys("category1", "category2", "category3");
+
+    CategoryTree tree = metadataRules.getCategoryTree(reportKey);
+    Set<CategoryTree.CategoryTreeNode> children = tree.getChildren();
+    assertThatThrownBy(children::clear).isInstanceOf(UnsupportedOperationException.class);
+    children.forEach(node -> {
+      Set<String> nodeRuleKeys = node.ruleKeys();
+      assertThatThrownBy(nodeRuleKeys::clear).isInstanceOf(UnsupportedOperationException.class);
+    });
+
+    // cached result (and a freshly computed one for another standard) remain unaffected
+    Map<String, ComplianceCategoryRules> secondRead = metadataRules.getRulesByCategory(reportKey);
+    assertThat(secondRead).containsOnlyKeys("category1", "category2", "category3");
+
+    Map<ReportKey, ComplianceCategoryRules> rulesByStandard = metadataRules.getRulesByStandard(
+      Map.of(reportKey, Set.of("category1", "category2", "category3")));
+    assertThat(rulesByStandard.get(reportKey).allRuleKeys()).containsOnly("1", "2", "3");
+  }
 }

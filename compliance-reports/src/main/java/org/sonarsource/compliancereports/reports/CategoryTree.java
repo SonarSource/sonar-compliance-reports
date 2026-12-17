@@ -36,16 +36,22 @@ public class CategoryTree {
   private final ComplianceStandardMetadata.Report.Levels levels;
 
   public record CategoryTreeNode(String key, Set<String> ruleKeys, Set<CategoryTreeNode> children, @Nullable Integer levelIndex,
-    boolean levelsInclusive, int numberOfLevels, @Nullable Integer ordinal, @Nullable Set<String> cwes) {}
+    boolean levelsInclusive, int numberOfLevels, @Nullable Integer ordinal, @Nullable Set<String> cwes) {
+    public CategoryTreeNode {
+      ruleKeys = ruleKeys == null ? Set.of() : Set.copyOf(ruleKeys);
+      children = children == null ? Set.of() : Set.copyOf(children);
+      cwes = cwes == null ? null : Set.copyOf(cwes);
+    }
+  }
 
   public CategoryTree(String standardKey, ComplianceStandardMetadata.Report.Version version, @Nullable ComplianceStandardMetadata.Report.Levels levels) {
     this.key = new ReportKey(standardKey, version.key());
     this.levels = levels;
 
     if (version.categories() != null) {
-      children = version.categories().stream()
+      children = Set.copyOf(version.categories().stream()
         .map(this::generateTreeNode)
-        .collect(Collectors.toSet());
+        .collect(Collectors.toSet()));
     } else {
       children = Set.of();
     }
