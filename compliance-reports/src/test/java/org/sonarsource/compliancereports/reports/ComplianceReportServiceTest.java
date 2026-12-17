@@ -38,6 +38,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.sonarsource.compliancereports.dao.AggregationType.PORTFOLIO;
 import static org.sonarsource.compliancereports.dao.AggregationType.PROJECT;
 
 class ComplianceReportServiceTest {
@@ -51,6 +52,7 @@ class ComplianceReportServiceTest {
   private final MetadataRules metadataRules = new MetadataRules(metadataLoader);
   private final Map<ReportKey, CategoryTree> metadataMap = new HashMap<>();
   private final ComplianceReportService underTest = new ComplianceReportService(issueStatsByRuleKeyDao, activeRuleDao, metadataRules);
+  private final ComplianceReportServiceFactory factory = new ComplianceReportServiceFactory(issueStatsByRuleKeyDao, activeRuleDao, metadataRules);
 
   @BeforeEach
   void beforeEach() {
@@ -398,14 +400,14 @@ class ComplianceReportServiceTest {
   }
 
   @Test
-  void whenIssueStatsSnapshot_shouldQueryIssueStatsOnlyOnceForMultipleReports() {
+  void whenCreatedByFactory_shouldQueryIssueStatsOnlyOnceForMultipleReports() {
     var otherReportKey = new ReportKey("cwe", "2025");
     setupMetadata(REPORT_KEY, List.of(categoryNode("a1", Set.of("java:1"))));
     setupMetadata(otherReportKey, List.of(categoryNode("c1", Set.of("java:1"))));
     setupIssueStats(List.of(new IssueStats("java:1", 100, 3, 4, 0, 0)));
     setupActiveRules(Set.of("java:1"));
 
-    var snapshotService = underTest.withIssueStatsSnapshot(PROJECT_ID, PROJECT);
+    var snapshotService = factory.createComplianceReportService(PROJECT_ID, PROJECT);
     var first = snapshotService.getComplianceReport(PROJECT_ID, PROJECT, REPORT_KEY);
     var second = snapshotService.getComplianceReport(PROJECT_ID, PROJECT, otherReportKey);
 
@@ -416,15 +418,28 @@ class ComplianceReportServiceTest {
   }
 
   @Test
-  void whenIssueStatsSnapshot_shouldQueryOtherAggregationsFromDao() {
+  void whenCreatedByFactory_shouldQueryOtherAggregationsFromDao() {
     var otherId = UUID.randomUUID().toString();
     setupMetadata(List.of(categoryNode("a1", Set.of("java:1"))));
     setupIssueStats(List.of(new IssueStats("java:1", 100, 3, 4, 0, 0)));
     when(issueStatsByRuleKeyDao.getIssueStats(otherId, PROJECT)).thenReturn(List.of(new IssueStats("java:1", 7, 1, 1, 0, 0)));
     when(activeRuleDao.getActiveRuleKeys(otherId, PROJECT)).thenReturn(Set.of("java:1"));
 
-    var snapshotService = underTest.withIssueStatsSnapshot(PROJECT_ID, PROJECT);
+    var snapshotService = factory.createComplianceReportService(PROJECT_ID, PROJECT);
     var report = snapshotService.getComplianceReport(otherId, PROJECT, REPORT_KEY);
+
+    assertThat(report.get(0).openIssues()).isEqualTo(7);
+  }
+
+  @Test
+  void whenCreatedByFactory_shouldQueryOtherAggregationTypesFromDao() {
+    setupMetadata(List.of(categoryNode("a1", Set.of("java:1"))));
+    setupIssueStats(List.of(new IssueStats("java:1", 100, 3, 4, 0, 0)));
+    when(issueStatsByRuleKeyDao.getIssueStats(PROJECT_ID, PORTFOLIO)).thenReturn(List.of(new IssueStats("java:1", 7, 1, 1, 0, 0)));
+    when(activeRuleDao.getActiveRuleKeys(PROJECT_ID, PORTFOLIO)).thenReturn(Set.of("java:1"));
+
+    var snapshotService = factory.createComplianceReportService(PROJECT_ID, PROJECT);
+    var report = snapshotService.getComplianceReport(PROJECT_ID, PORTFOLIO, REPORT_KEY);
 
     assertThat(report.get(0).openIssues()).isEqualTo(7);
   }

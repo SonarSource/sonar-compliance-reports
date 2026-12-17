@@ -48,23 +48,12 @@ public class ComplianceReportService {
     this(issueStatsByRuleKeyDao, activeRuleDao, metadataRules, null);
   }
 
-  private ComplianceReportService(IssueStatsByRuleKeyDao issueStatsByRuleKeyDao, ActiveRuleDao activeRuleDao, MetadataRules metadataRules,
+  ComplianceReportService(IssueStatsByRuleKeyDao issueStatsByRuleKeyDao, ActiveRuleDao activeRuleDao, MetadataRules metadataRules,
     @Nullable IssueStatsSnapshot snapshot) {
     this.issueStatsByRuleKeyDao = issueStatsByRuleKeyDao;
     this.activeRuleDao = activeRuleDao;
     this.metadataRules = metadataRules;
     this.snapshot = snapshot;
-  }
-
-  /**
-   * Loads the issue stats of the given aggregation once and returns a service that answers {@link #getComplianceReport} for that
-   * aggregation from the loaded stats instead of querying them again. Meant for callers that build several reports for the same
-   * aggregation, e.g. one per security standard. Other aggregations are still read from the DAO. The snapshot is not refreshed, so
-   * the returned service should be short-lived.
-   */
-  public ComplianceReportService withIssueStatsSnapshot(String aggregationId, AggregationType aggregationType) {
-    var stats = issueStatsByRuleKeyDao.getIssueStats(aggregationId, aggregationType);
-    return new ComplianceReportService(issueStatsByRuleKeyDao, activeRuleDao, metadataRules, new IssueStatsSnapshot(aggregationId, aggregationType, stats));
   }
 
   public CategoryTree getCategoryTree(ReportKey reportKey) {
@@ -108,7 +97,7 @@ public class ComplianceReportService {
     return issueStatsByRuleKeyDao.getIssueStats(aggregationId, aggregationType);
   }
 
-  private record IssueStatsSnapshot(String aggregationId, AggregationType aggregationType, List<IssueStats> stats) {
+  record IssueStatsSnapshot(String aggregationId, AggregationType aggregationType, List<IssueStats> stats) {
     boolean matches(String id, AggregationType type) {
       return aggregationType == type && aggregationId.equals(id);
     }
