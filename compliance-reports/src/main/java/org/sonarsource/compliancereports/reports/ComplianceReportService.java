@@ -19,6 +19,7 @@
  */
 package org.sonarsource.compliancereports.reports;
 
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,11 +40,20 @@ public class ComplianceReportService {
   private final IssueStatsByRuleKeyDao issueStatsByRuleKeyDao;
   private final ActiveRuleDao activeRuleDao;
   private final MetadataRules metadataRules;
+  @Nullable
+  private final IssueStatsSnapshot snapshot;
 
+  @Inject
   public ComplianceReportService(IssueStatsByRuleKeyDao issueStatsByRuleKeyDao, ActiveRuleDao activeRuleDao, MetadataRules metadataRules) {
+    this(issueStatsByRuleKeyDao, activeRuleDao, metadataRules, null);
+  }
+
+  ComplianceReportService(IssueStatsByRuleKeyDao issueStatsByRuleKeyDao, ActiveRuleDao activeRuleDao, MetadataRules metadataRules,
+    @Nullable IssueStatsSnapshot snapshot) {
     this.issueStatsByRuleKeyDao = issueStatsByRuleKeyDao;
     this.activeRuleDao = activeRuleDao;
     this.metadataRules = metadataRules;
+    this.snapshot = snapshot;
   }
 
   public CategoryTree getCategoryTree(ReportKey reportKey) {
@@ -58,7 +68,7 @@ public class ComplianceReportService {
     @Nullable ReportKey cweStandard, @Nullable Integer levelIndex) {
     Map<String, ComplianceCategoryRules> rulesByCategory = metadataRules.getRulesByCategory(standard);
     Set<String> activeRuleKeys = activeRuleDao.getActiveRuleKeys(aggregationId, aggregationType);
-    List<IssueStats> issueStatsList = issueStatsByRuleKeyDao.getIssueStats(aggregationId, aggregationType);
+    List<IssueStats> issueStatsList = getIssueStats(aggregationId, aggregationType);
     return getCategoryStats(rulesByCategory, issueStatsList, activeRuleKeys, cweStandard, levelIndex);
   }
 
@@ -78,6 +88,19 @@ public class ComplianceReportService {
         Map.Entry::getKey,
         e -> getCategoryStats(rulesByCategory, e.getValue(), Set.of(), cweStandard, levelIndex)
       ));
+  }
+
+  private List<IssueStats> getIssueStats(String aggregationId, AggregationType aggregationType) {
+    if (snapshot != null && snapshot.matches(aggregationId, aggregationType)) {
+      return snapshot.stats();
+    }
+    return issueStatsByRuleKeyDao.getIssueStats(aggregationId, aggregationType);
+  }
+
+  record IssueStatsSnapshot(String aggregationId, AggregationType aggregationType, List<IssueStats> stats) {
+    boolean matches(String id, AggregationType type) {
+      return aggregationType == type && aggregationId.equals(id);
+    }
   }
 
   private List<CategoryStats> getCategoryStats(Map<String, ComplianceCategoryRules> rulesByCategory,
