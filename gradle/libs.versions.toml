@@ -2,7 +2,7 @@
 assertj-core = "3.27.7"
 jakarta-inject = "2.0.1"
 jfrog = "4.33.1"
-junit = "5.14.4"
+junit = "5.14.5"
 junit-pioneer = "2.3.0"
 license-format = "0.16.1"
 micronaut = "4.10.22"
